@@ -207,6 +207,7 @@
     if (oa === ob) { ob = oa + by; }
     a.order = ob; b.order = oa; save(a); save(b);
   }
+  function okTime(v) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : ''; }
   function seedGoals() {
     if (S.habits.length) return;
     [['h-prayer', T('الصلاة', 'Prayer'), 'strict', 3, 'violet'], ['h-gym', T('الجيم', 'Gym'), 'flex', 3, 'orange'], ['h-reading', T('القراية', 'Reading'), 'flex', 5, 'pink'], ['h-english', T('الإنجليزي', 'English'), 'growth', 3, 'blue']]
@@ -217,7 +218,7 @@
     var d = S.draft, name = (d.name || '').trim();
     if (!name) { d.err = T('اكتب اسم الحاجة الأول.', 'Give it a name first.'); renderSheet(); return; }
     var list = sorted(), id = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    var x = { id: id, name: name.slice(0, 60), strict: d.strict, target: d.target, cue: (d.cue || '').trim().slice(0, 60), color: d.color,
+    var x = { id: id, name: name.slice(0, 60), strict: d.strict, target: d.target, cue: (d.cue || '').trim().slice(0, 60), time: okTime(d.time), color: d.color,
       order: list.length ? (list[list.length - 1].order || 0) + 1 : 0, created: today(), log: {} };
     S.habits.push(x); S.sheet = null; S.draft = null; renderSheet(); save(x);
   }
@@ -225,7 +226,7 @@
     var d = S.draft, name = (d.name || '').trim(), x = byId(d.id);
     if (!name) { d.err = T('اكتب اسم الحاجة الأول.', 'Give it a name first.'); renderSheet(); return; }
     if (!x) { closeSheet(); return; }
-    x.name = name.slice(0, 60); x.strict = d.strict; x.target = d.target; x.cue = (d.cue || '').trim().slice(0, 60); x.color = d.color;
+    x.name = name.slice(0, 60); x.strict = d.strict; x.target = d.target; x.cue = (d.cue || '').trim().slice(0, 60); x.time = okTime(d.time); x.color = d.color;
     S.sheet = null; S.draft = null; renderSheet(); save(x);
   }
   function removeItem(x) {
@@ -361,7 +362,7 @@
       return h('div', { class: 'lock shut' }, [h('span', { class: 'ic', html: icon(IC.lock, 14) }), h('span', { class: 'txt' }, [h('span', { text: lockName(x, l.at) }), h('span', { text: leftTxt })]), st2]);
     })));
     kids.push(h('button', { class: 'pill ' + (st.doneToday ? 'ghost flat' : 'white'), text: st.doneToday ? T('شيل علامة النهارده', 'Unmark today') : T('علّم النهارده', 'Mark today'), onclick: function () { toggle(x); } }));
-    kids.push(h('button', { class: 'pill ghost flat', text: T('عدّل الحاجة دي', 'Edit this item'), onclick: function () { S.sheet = 'edit'; S.draft = { id: x.id, name: x.name, strict: x.strict || 'strict', target: x.target || 3, cue: x.cue || '', color: x.color || 'violet', err: '' }; renderSheet(); } }));
+    kids.push(h('button', { class: 'pill ghost flat', text: T('عدّل الحاجة دي', 'Edit this item'), onclick: function () { S.sheet = 'edit'; S.draft = { id: x.id, name: x.name, strict: x.strict || 'strict', target: x.target || 3, cue: x.cue || '', time: x.time || '', color: x.color || 'violet', err: '' }; renderSheet(); } }));
     kids.push(h('button', { class: 'danger', text: S.confirmDelete ? T('متأكد؟ دوس تاني عشان تمسحها بكل أيامها', 'Sure? Tap again to delete it with all its days') : T('امسح الحاجة دي', 'Delete this item'),
       onclick: function () { if (S.confirmDelete) removeItem(x); else { S.confirmDelete = true; render(); } } }));
     return kids;
@@ -603,7 +604,7 @@
   }
 
   // ---------- sheets ----------
-  function openAdd() { S.sheet = 'add'; S.draft = { name: '', strict: 'strict', target: 3, cue: '', color: 'violet', err: '' }; renderSheet(); var f = document.getElementById('f-name'); if (f) f.focus(); }
+  function openAdd() { S.sheet = 'add'; S.draft = { name: '', strict: 'strict', target: 3, cue: '', time: '', color: 'violet', err: '' }; renderSheet(); var f = document.getElementById('f-name'); if (f) f.focus(); }
   function closeSheet() { S.sheet = null; S.draft = null; renderSheet(); }
   function chips(items, value, onPick) {
     return h('div', { class: 'chips' }, items.map(function (p) { return h('button', { type: 'button', class: p[0] === value ? '' : 'flat', 'aria-pressed': p[0] === value ? 'true' : 'false', text: p[1], onclick: function () { onPick(p[0]); } }); }));
@@ -625,6 +626,9 @@
         h('button', { type: 'button', 'aria-label': T('قلّل', 'Decrease'), text: '−', onclick: function () { d.target = Math.max(1, d.target - 1); renderSheet(); } }), num(d.target),
         h('button', { type: 'button', 'aria-label': T('زوّد', 'Increase'), text: '+', onclick: function () { d.target = Math.min(7, d.target + 1); renderSheet(); } })])]));
       kids.push(input('f-cue', T('بعد إيه (اختياري)', 'After what (optional)'), d.cue, T('مثلاً: بعد العشا', 'For example: after dinner'), function (v) { d.cue = v; }));
+      var tm = h('input', { id: 'f-time', type: 'time', value: d.time || '' }); tm.addEventListener('input', function () { d.time = tm.value; });
+      kids.push(h('div', { class: 'field' }, [h('label', { for: 'f-time', text: T('ميعاد التذكير (اختياري)', 'Reminder time (optional)') }), tm,
+        h('span', { class: 'note', style: 'padding:0 6px;font-size:12px;color:#9AA0AA', text: T('التنبيه بيطلع من أبلكيشن الماك لو الحاجة لسه ما اتعلّمتش.', 'The reminder comes from the Mac app if the item is still not marked.') })]));
       kids.push(h('div', { class: 'field' }, [h('span', { class: 'lab', text: T('اللون', 'Colour') }), h('div', { class: 'swatches' }, Object.keys(COLORS).map(function (c) {
         return h('button', { type: 'button', 'aria-label': c, 'aria-pressed': d.color === c ? 'true' : 'false', onclick: function () { d.color = c; renderSheet(); } }, [h('i', { style: 'background:' + main(c) })]); }))]));
       if (d.err) kids.push(h('span', { class: 'err', role: 'alert', text: d.err }));
@@ -739,6 +743,38 @@
     app.appendChild(el);
   }
 
+  // ---------- reminders (shown by the Mac app as a capsule at the top of the screen) ----------
+  var bridge = window.bfDesktop || null;
+  function remAll() { try { var o = JSON.parse(localStorage.getItem('bf-rem') || '{}'); return o.day === today() ? o : { day: today(), seen: {} }; } catch (e) { return { day: today(), seen: {} }; } }
+  function remSet(k, v) { var o = remAll(); o.seen[k] = v; try { localStorage.setItem('bf-rem', JSON.stringify(o)); } catch (e) {} }
+  function dayMin(v) { return v < 120 ? v + 1440 : v; }
+  function checkReminders() {
+    if (!bridge || !S.ready) return;
+    var t = today(), seen = remAll().seen, d = new Date(), m = dayMin(d.getHours() * 60 + d.getMinutes()), now = Date.now();
+    var show = function (x, key, title, sub) {
+      var s = seen[key]; if (s === 'shown' || (typeof s === 'number' && now < s)) return;
+      remSet(key, 'shown');
+      bridge.island({ id: x.id, key: key, color: main(x.color), title: title, sub: sub, done: T('علّمت', 'Done'), later: T('بعد ربع ساعة', 'In 15 min'), close: T('إغلاق', 'Close'), dir: S.meta.lang === 'en' ? 'ltr' : 'rtl' });
+    };
+    sorted().forEach(function (x) {
+      if ((x.log || {})[t]) return;
+      var kind = x.strict || 'strict';
+      if (kind === 'flex' && L.weekCount(x.log || {}, L.weekStart(t)) >= (x.target || 3)) return;
+      if (x.time) { var p = x.time.split(':'); if (m >= dayMin(+p[0] * 60 + +p[1])) show(x, x.id, T('ميعاد ' + x.name, 'Time for ' + x.name), x.cue || T('لسه ما اتعلّمتش النهارده', 'Not marked yet today')); }
+      if (kind === 'strict' && m >= 23 * 60) show(x, x.id + ':eod', T('ما تنساش ' + x.name, 'Do not forget ' + x.name), T('اليوم بيخلص الساعة 2 الصبح', 'The day ends at 2 AM'));
+    });
+  }
+  if (bridge) {
+    bridge.onAction(function (a) {
+      if (!a || typeof a.id !== 'string') return;
+      var x = byId(a.id);
+      if (a.action === 'done') { if (x && !(x.log || {})[today()]) toggle(x); }
+      else if (a.action === 'later' && typeof a.key === 'string') remSet(a.key, Date.now() + 15 * 60000);
+    });
+    bridge.onShow(function () { if (S.ready) render(); });
+    setInterval(checkReminders, 20000);
+  }
+
   // ---------- boot ----------
   function applySnapshot(snap) {
     var list = [], boxes = [], meta = null;
@@ -763,7 +799,7 @@
           if (snap.metadata && snap.metadata.fromCache && snap.empty && !S.ready) return;
           applySnapshot(snap);
           if (!snap.metadata || !snap.metadata.fromCache) { clearTimeout(slow); if (S.note && S.mode === 'cloud') S.note = ''; }
-          var first = !S.ready; S.ready = true; render(); if (first) maybeOpening();
+          var first = !S.ready; S.ready = true; render(); if (first) maybeOpening(); checkReminders();
         }, function () { clearTimeout(slow); S.ready = true; S.note = T('الاتصال ببياناتك اتقطع. اقفل الصفحة وافتحها تاني.', 'The connection to your data was lost. Close the page and open it again.'); render(); });
       });
     }).catch(function () { clearTimeout(slow); memory(); });

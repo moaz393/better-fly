@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; font-src 'self'">
+<title>Better Fly</title>
+<style>
+@font-face { font-family: 'Leraw'; src: url(Leraw.ttf) format('truetype'); font-weight: 300 900; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default; }
+body { display: flex; justify-content: center; align-items: flex-start; font-family: 'Leraw', -apple-system, system-ui, sans-serif; font-weight: 300; color: #fff; }
+.pill { margin-top: 6px; box-sizing: border-box; min-width: 300px; max-width: 460px; height: 64px; padding: 8px 10px 8px 16px; border-radius: 999px; background: #000;
+  box-shadow: inset 0 0 0 1px #ffffff26, 0 14px 40px #000000b3; display: flex; align-items: center; gap: 12px;
+  transform-origin: 50% 0; transform: scale(.25, .2); opacity: 0; }
+.pill[dir="rtl"] { padding: 8px 16px 8px 10px; }
+.pill.in { animation: drop .55s cubic-bezier(.2, 1.5, .4, 1) forwards; }
+.pill.out { animation: lift .35s cubic-bezier(.5, 0, .8, .4) forwards; }
+@keyframes drop { 0% { transform: scale(.25, .2); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes lift { from { transform: none; opacity: 1; } to { transform: scale(.25, .2); opacity: 0; } }
+.dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c, #8B7CFF); box-shadow: 0 0 14px var(--c, #8B7CFF); animation: beat 1.6s ease-in-out infinite alternate; }
+@keyframes beat { from { transform: scale(.8); } to { transform: scale(1.15); } }
+.txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.txt b { font-weight: 400; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.txt span { font-size: 12px; color: #9AA0AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; flex: none; }
+.later { height: 36px; padding: 0 12px; border-radius: 999px; font-size: 12px; background: #ffffff1f; }
+.later:hover { background: #ffffff33; }
+.ok { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
+.ok:hover { transform: scale(1.06); } .ok:active { transform: scale(.92); }
+.x { width: 28px; height: 28px; border-radius: 50%; background: none; color: #9AA0AA; font-size: 14px; }
+.x:hover { color: #fff; background: #ffffff1f; }
+@media (prefers-reduced-motion: reduce) { .pill.in, .pill.out, .dot { animation-duration: .01s; } }
+</style>
+</head>
+<body>
+<div class="pill" id="pill" dir="rtl">
+  <span class="dot"></span>
+  <span class="txt"><b id="title"></b><span id="sub"></span></span>
+  <button class="later" id="later" type="button"></button>
+  <button class="ok" id="ok" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+  <button class="x" id="x" type="button">✕</button>
+</div>
+<script src="island.js"></script>
+</body>
+</html>

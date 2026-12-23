@@ -63,6 +63,12 @@ function loginView(state) {
     if (state.busy) return;
     const s = { email: email.value.trim(), busy: true, err: '', info: '' };
     const p = pass.value;
+    if (!s.email || !p) {
+      s.busy = false;
+      s.err = make ? T('اكتب إيميلك وباسورد جديد في الخانتين فوق، وبعدين دوس "حساب جديد".', 'Type your email and a new password in the two boxes above, then choose "New account".')
+        : T('اكتب الإيميل والباسورد الأول.', 'Enter your email and password first.');
+      loginView(s); const f = document.getElementById(s.email ? 'l-pass' : 'l-email'); if (f) f.focus(); return;
+    }
     loginView(s);
     setPersistence(auth, browserLocalPersistence).catch(() => {})
       .then(() => (make ? createUserWithEmailAndPassword(auth, s.email, p) : signInWithEmailAndPassword(auth, s.email, p)))

@@ -54,46 +54,44 @@ const MESSAGES = {
 const say = (e) => { const m = MESSAGES[e && e.code]; return m ? T(m[0], m[1]) : T('حصلت مشكلة. جرّب تاني.', 'Something went wrong. Try again.'); };
 
 function loginView(state) {
-  state = state || { email: '', busy: false, err: '', info: '' };
+  state = Object.assign({ mode: 'in', email: '', busy: false, err: '', info: '' }, state || {});
+  const up = state.mode === 'up';
   root.setAttribute('dir', lang === 'en' ? 'ltr' : 'rtl');
   root.textContent = '';
-  const email = el('input', { id: 'l-email', type: 'email', inputmode: 'email', autocomplete: 'username', dir: 'ltr', value: state.email });
-  const pass = el('input', { id: 'l-pass', type: 'password', autocomplete: 'current-password', dir: 'ltr' });
-  const run = (make) => {
+  const email = el('input', { id: 'l-email', type: 'email', inputmode: 'email', autocomplete: 'username', autocapitalize: 'none', dir: 'ltr', value: state.email });
+  const pass = el('input', { id: 'l-pass', type: 'password', autocomplete: up ? 'new-password' : 'current-password', dir: 'ltr' });
+  const again = (extra) => loginView(Object.assign({ mode: state.mode, email: email.value.trim(), busy: false, err: '', info: '' }, extra || {}));
+  const run = () => {
     if (state.busy) return;
-    const s = { email: email.value.trim(), busy: true, err: '', info: '' };
-    const p = pass.value;
-    if (!s.email || !p) {
-      s.busy = false;
-      s.err = make ? T('اكتب إيميلك وباسورد جديد في الخانتين فوق، وبعدين دوس "حساب جديد".', 'Type your email and a new password in the two boxes above, then choose "New account".')
-        : T('اكتب الإيميل والباسورد الأول.', 'Enter your email and password first.');
-      loginView(s); const f = document.getElementById(s.email ? 'l-pass' : 'l-email'); if (f) f.focus(); return;
-    }
-    loginView(s);
+    const mail = email.value.trim(), p = pass.value;
+    if (!mail || !p) { again({ err: up ? T('اكتب إيميلك واختار باسورد الأول.', 'Enter your email and choose a password first.') : T('اكتب الإيميل والباسورد الأول.', 'Enter your email and password first.') }); const f = document.getElementById(mail ? 'l-pass' : 'l-email'); if (f) f.focus(); return; }
+    if (up && p.length < 6) { again({ err: T('الباسورد لازم 6 حروف على الأقل.', 'The password needs at least 6 characters.') }); return; }
+    again({ busy: true });
     setPersistence(auth, browserLocalPersistence).catch(() => {})
-      .then(() => (make ? createUserWithEmailAndPassword(auth, s.email, p) : signInWithEmailAndPassword(auth, s.email, p)))
-      .catch((e) => loginView({ email: s.email, busy: false, err: say(e), info: '' }));
+      .then(() => (up ? createUserWithEmailAndPassword(auth, mail, p) : signInWithEmailAndPassword(auth, mail, p)))
+      .catch((e) => loginView({ mode: state.mode, email: mail, busy: false, err: say(e), info: '' }));
   };
   const reset = () => {
-    const s = { email: email.value.trim(), busy: false, err: '', info: '' };
-    if (!s.email) { s.err = T('اكتب إيميلك الأول.', 'Enter your email first.'); loginView(s); return; }
-    sendPasswordResetEmail(auth, s.email)
-      .then(() => { s.info = T('بعتنالك رسالة تغيير الباسورد على إيميلك.', 'A password reset message was sent to your email.'); loginView(s); })
-      .catch((e) => { s.err = say(e); loginView(s); });
+    const mail = email.value.trim();
+    if (!mail) { again({ err: T('اكتب إيميلك الأول.', 'Enter your email first.') }); return; }
+    sendPasswordResetEmail(auth, mail)
+      .then(() => again({ info: T('بعتنالك رسالة تغيير الباسورد على إيميلك.', 'A password reset message was sent to your email.') }))
+      .catch((e) => again({ err: say(e) }));
   };
-  pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(false); } });
+  pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
   root.appendChild(el('div', { class: 'login' }, [
     el('img', { src: 'logo.png', alt: '', width: '96', height: '96' }),
-    el('h1', { text: 'Better Fly' }),
-    el('span', { class: 'note', text: T('ادخل بحسابك عشان حاجاتك تتحفظ وتظهر على كل أجهزتك.', 'Sign in so your items are saved and show on all your devices.') }),
+    el('h1', { text: up ? T('حساب جديد', 'New account') : 'Better Fly' }),
+    el('span', { class: 'note', text: up ? T('اكتب إيميلك واختار باسورد. هتدخل بيهم من أي جهاز.', 'Enter your email and choose a password. You will use them to sign in on any device.')
+      : T('ادخل بحسابك عشان حاجاتك تتحفظ وتظهر على كل أجهزتك.', 'Sign in so your items are saved and show on all your devices.') }),
     el('div', { class: 'field' }, [el('label', { for: 'l-email', text: T('الإيميل', 'Email') }), email]),
-    el('div', { class: 'field' }, [el('label', { for: 'l-pass', text: T('الباسورد', 'Password') }), pass]),
+    el('div', { class: 'field' }, [el('label', { for: 'l-pass', text: up ? T('باسورد جديد (6 حروف على الأقل)', 'New password (at least 6 characters)') : T('الباسورد', 'Password') }), pass]),
     state.err ? el('span', { class: 'err', role: 'alert', text: state.err }) : null,
     state.info ? el('span', { class: 'note', role: 'status', text: state.info }) : null,
-    el('button', { type: 'button', class: 'pill white', text: state.busy ? T('لحظة…', 'One moment…') : T('دخول', 'Sign in'), onclick: () => run(false) }),
-    el('button', { type: 'button', class: 'pill ghost flat', text: T('حساب جديد', 'New account'), onclick: () => run(true) }),
-    el('button', { type: 'button', class: 'linky', text: T('نسيت الباسورد', 'Forgot the password'), onclick: reset }),
-    el('button', { type: 'button', class: 'linky', text: lang === 'en' ? 'العربية' : 'English', onclick: () => { lang = lang === 'en' ? 'ar' : 'en'; try { localStorage.setItem('bf-lang', lang); } catch (e) {} loginView({ email: email.value, busy: false, err: '', info: '' }); } })
+    el('button', { type: 'button', class: 'pill white', text: state.busy ? T('لحظة…', 'One moment…') : up ? T('اعمل الحساب', 'Create the account') : T('دخول', 'Sign in'), onclick: run }),
+    el('button', { type: 'button', class: 'pill ghost flat', text: up ? T('عندي حساب، دخول', 'I have an account, sign in') : T('حساب جديد', 'New account'), onclick: () => loginView({ mode: up ? 'in' : 'up', email: email.value.trim() }) }),
+    up ? null : el('button', { type: 'button', class: 'linky', text: T('نسيت الباسورد', 'Forgot the password'), onclick: reset }),
+    el('button', { type: 'button', class: 'linky', text: lang === 'en' ? 'العربية' : 'English', onclick: () => { lang = lang === 'en' ? 'ar' : 'en'; try { localStorage.setItem('bf-lang', lang); } catch (e) {} again(); } })
   ]));
 }
 

@@ -302,14 +302,15 @@
     car.addEventListener('pointerdown', pauseCar); car.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { pauseCar(); goCar(S.car + ((e.key === 'ArrowRight') === (S.meta.lang === 'en') ? 1 : -1), true); e.preventDefault(); }
     });
-    kids.push(car);
-    if (list.length > 1) kids.push(h('div', { class: 'pager', id: 'pager' }, list.map(function (x, i) {
+    var colA = [car], colB = [];
+    if (list.length > 1) colA.push(h('div', { class: 'pager', id: 'pager' }, list.map(function (x, i) {
       return h('button', { 'aria-label': T('اعرض ' + x.name, 'Show ' + x.name), 'aria-current': i === S.car ? 'true' : 'false', onclick: function () { pauseCar(); goCar(i, true); } }, [h('i')]);
     })));
     var done = list.filter(function (x) { return (x.log || {})[t]; }).length;
-    kids.push(h('div', { class: 'sec' }, [h('h2', { text: T('النهارده', 'Today') }), h('span', { class: 'count', text: T(done + ' من ' + list.length, done + ' of ' + list.length) }),
+    colB.push(h('div', { class: 'sec' }, [h('h2', { text: T('النهارده', 'Today') }), h('span', { class: 'count', text: T(done + ' من ' + list.length, done + ' of ' + list.length) }),
       list.length > 1 ? h('button', { class: 'link', 'aria-pressed': S.edit ? 'true' : 'false', text: S.edit ? T('تمام', 'Done') : T('رتّب', 'Reorder'), onclick: function () { S.edit = !S.edit; render(); } }) : null]));
-    kids.push(h('div', { class: 'rows' }, list.map(function (x) { return rowFor(x, t); })));
+    colB.push(h('div', { class: 'rows' }, list.map(function (x) { return rowFor(x, t); })));
+    kids.push(h('div', { class: 'split' }, [h('div', { class: 'col a' }, colA), h('div', { class: 'col b' }, colB)]));
     return kids;
   }
   function soonView(title, text) {

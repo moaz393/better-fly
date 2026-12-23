@@ -257,3 +257,29 @@ button[disabled] { opacity: .5; pointer-events: none; }
   .login { width: 380px; margin: 0 auto; }
   .row { cursor: default; }
 }
+
+/* ---------- motion pass: springs, check-off burst, staggered arrival ---------- */
+:root { --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); }
+.round, .pill, .tabs button, .chips button { transition: transform .45s var(--spring); }
+.row { transition: transform .45s var(--spring), border-color .3s; }
+.row:active { transform: scale(.985); }
+.hero { transition: transform .5s var(--spring); } .hero:active { transform: scale(.985); }
+.pop { animation: pop .7s var(--spring); }
+.check { position: relative; }
+.check.pop::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--c, #fff); animation: burst .7s cubic-bezier(.2, .7, .3, 1) both; pointer-events: none; }
+.check.pop svg path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw .4s cubic-bezier(.3, 0, .2, 1) .12s forwards; }
+.row.hit { animation: rowHit .9s ease-out; }
+.big.roll > :first-child { display: inline-block; animation: roll .7s var(--spring); }
+@keyframes burst { from { transform: scale(.8); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes rowHit { 0% { box-shadow: 0 0 0 0 transparent; border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, var(--card)); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes roll { from { transform: translateY(.45em) scale(.8); opacity: 0; filter: blur(4px); } to { transform: none; opacity: 1; filter: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+.scroll.arrive .row, .scroll.arrive .box, .scroll.arrive .empty { animation: rise .6s var(--spring) both; }
+.scroll.arrive .row:nth-child(2) { animation-delay: 50ms; } .scroll.arrive .row:nth-child(3) { animation-delay: 100ms; } .scroll.arrive .row:nth-child(4) { animation-delay: 150ms; }
+.scroll.arrive .row:nth-child(5) { animation-delay: 200ms; } .scroll.arrive .row:nth-child(6) { animation-delay: 250ms; } .scroll.arrive .row:nth-child(n+7) { animation-delay: 300ms; }
+.veil.enter { animation: veilIn .3s ease both; }
+.veil.enter .sheet { animation: sheetIn .6s var(--spring) both; }
+@keyframes veilIn { from { background: #00000000; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@keyframes sheetIn { from { transform: translateY(60%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 900px) { @keyframes sheetIn { from { transform: translateY(30px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } } }

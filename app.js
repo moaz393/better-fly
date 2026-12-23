@@ -265,7 +265,7 @@
     else { big = st.gap && !st.doneToday ? st.paused : st.streak; a = [T('الإجمالي', 'Total'), L.total(x)]; b = [T('الرقم القياسي', 'Best'), L.best(x, t)]; foot = T('آخر 14 يوم', 'Last 14 days'); }
     return h('button', { class: 'hero', style: grad(x.color), 'aria-label': T('تفاصيل ' + x.name, x.name + ' details'), onclick: function () { S.detail = x.id; S.confirmDelete = false; render(); } }, [
       h('span', { class: 'top' }, [h('span', { text: x.name }), h('span', { class: 'tag', text: st.kind === 'strict' && st.gap ? T('واقفة', 'Paused') : strictName(x) })]),
-      h('span', { class: 'big' }, [num(big), h('span', { text: unitFor(x, big) })]),
+      h('span', { class: 'big' + (S.pop === x.id ? ' roll' : '') }, [num(big), h('span', { text: unitFor(x, big) })]),
       h('span', { class: 'stats' }, [h('span', { class: 'stat' }, [h('span', { text: a[0] }), num(a[1])]), h('span', { class: 'stat' }, [h('span', { text: b[0] }), num(b[1])])]),
       h('span', { class: 'dots', 'aria-hidden': 'true' }, dotsFor(x, t).map(function (c) { return h('i', { class: 'd ' + c }); })),
       h('span', { class: 'foot' }, [h('span', { text: foot }), h('span', { text: T('التفاصيل', 'Details') })])
@@ -284,7 +284,7 @@
       h('button', { class: 'round flat', 'aria-label': T('نزّل ' + x.name, 'Move ' + x.name + ' down'), html: icon(IC.down, 16), onclick: function () { move(x.id, 1); } })]);
     else end = h('button', { class: 'round check ' + (st.doneToday ? 'on' : 'flat') + (S.pop === x.id ? ' pop' : ''), style: st.doneToday ? 'background:' + main(x.color) : '', 'aria-pressed': st.doneToday ? 'true' : 'false',
       'aria-label': x.name + (st.doneToday ? T(': اتعملت', ': done') : T(': علّم إنها اتعملت', ': mark as done')), html: st.doneToday ? icon(IC.check, 18) : '', onclick: function () { toggle(x); } });
-    return h('div', { class: 'row' }, [h('span', { class: 'bar', style: 'background:' + main(x.color) }), txt, end]);
+    return h('div', { class: 'row' + (S.pop === x.id ? ' hit' : ''), style: '--c:' + main(x.color) }, [h('span', { class: 'bar', style: 'background:' + main(x.color) }), txt, end]);
   }
   function homeView() {
     var t = today(), list = sorted(), kids = [header()];
@@ -555,6 +555,7 @@
       if (a >= 0 && b >= 0) from = 'translateX(' + ((b > a ? 1 : -1) * (S.meta.lang === 'en' ? 1 : -1) * 28) + 'px)';
       else from = x ? 'translateY(26px) scale(.985)' : 'translateY(-14px)';
       scroll.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      scroll.classList.add('arrive');
     }
     placeBlob(); S.pop = null;
     var car = document.getElementById('car');
@@ -610,7 +611,7 @@
     return h('div', { class: 'chips' }, items.map(function (p) { return h('button', { type: 'button', class: p[0] === value ? '' : 'flat', 'aria-pressed': p[0] === value ? 'true' : 'false', text: p[1], onclick: function () { onPick(p[0]); } }); }));
   }
   function renderSheet() {
-    var old = app.querySelector(':scope > .veil'); if (old) old.remove();
+    var old = app.querySelector(':scope > .veil'), fresh = !old; if (old) old.remove();
     if (!S.sheet) return;
     var d = S.draft, kids = [];
     var head = function (title) { return h('div', { class: 'head' }, [h('h1', { text: title }), h('button', { type: 'button', class: 'round glass', 'aria-label': T('إغلاق', 'Close'), html: icon(IC.x, 16), onclick: closeSheet })]); };
@@ -692,7 +693,7 @@
     form.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } else if (e.key === 'Escape') closeSheet(); });
     form.querySelector('[data-submit]').addEventListener('click', submit);
     var keepFocus = document.activeElement && document.activeElement.id;
-    var veil = h('div', { class: 'veil', dir: S.meta.lang === 'en' ? 'ltr' : 'rtl' }, [form]);
+    var veil = h('div', { class: 'veil' + (fresh ? ' enter' : ''), dir: S.meta.lang === 'en' ? 'ltr' : 'rtl' }, [form]);
     veil.addEventListener('click', function (e) { if (e.target === veil) closeSheet(); });
     app.appendChild(veil);
     if (keepFocus && document.getElementById(keepFocus)) document.getElementById(keepFocus).focus();

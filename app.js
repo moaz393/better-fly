@@ -29,7 +29,31 @@
     }
     hapEl.click();
   }
+  // Small synthesized sounds: no audio files, so nothing to load or license.
+  var sndOn = true, actx = null;
+  try { sndOn = localStorage.getItem('bf-sound') !== 'off'; } catch (e) {}
+  function tone(f, at, dur, vol, type, to) {
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + dur);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g); g.connect(actx.destination); o.start(at); o.stop(at + dur + 0.02);
+  }
+  function sound(kind) {
+    if (!sndOn) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      actx = actx || new AC(); if (actx.state === 'suspended') actx.resume();
+      var t = actx.currentTime + 0.01;
+      if (kind === 'check') { tone(587, t, 0.10, 0.08, 'sine'); tone(880, t + 0.075, 0.20, 0.07, 'sine'); }
+      else if (kind === 'uncheck') tone(392, t, 0.12, 0.05, 'sine', 262);
+      else if (kind === 'lock') [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, t + i * 0.085, 0.5, 0.06, 'triangle'); tone(f * 2, t + i * 0.085, 0.3, 0.015, 'sine'); });
+      else if (kind === 'tab') tone(1100, t, 0.045, 0.02, 'sine', 820);
+      else if (kind === 'warn') tone(300, t, 0.14, 0.05, 'triangle', 220);
+    } catch (e) {}
+  }
   function haptic(kind) {
+    sound(kind === 'success' ? 'lock' : kind === 'warning' ? 'warn' : kind === 'tab' ? 'tab' : '');
+    if (kind === 'tab') kind = 'selection';
     if (!hapOn) return;
     try {
       if (navigator.vibrate) { navigator.vibrate(kind === 'success' ? [14, 60, 22] : kind === 'warning' ? [20, 80, 20] : kind === 'impact' ? 14 : 8); return; }
@@ -41,7 +65,8 @@
     var t = e.target && e.target.closest ? e.target : null; if (!t || !e.isTrusted) return;
     if (t.closest('.danger')) haptic('warning');
     else if (t.closest('.check, [data-submit], .acts .pill, .hero .pill, .repair .pill')) haptic('impact');
-    else if (t.closest('.tabs button, .chips button, .step button, .swatches button, .pager button, .link')) haptic('selection');
+    else if (t.closest('.tabs button')) haptic('tab');
+    else if (t.closest('.chips button, .step button, .swatches button, .pager button, .link')) haptic('selection');
   }, true);
 
   // ---------- small helpers ----------
@@ -186,7 +211,7 @@
   function toggle(x) {
     var t = today(), before = L.locks(x, t).filter(function (l) { return l.open; }).length, starsBefore = allStars();
     x.log = Object.assign({}, x.log);
-    if (x.log[t]) delete x.log[t]; else { x.log[t] = 1; S.pop = x.id; }
+    if (x.log[t]) { delete x.log[t]; sound('uncheck'); } else { x.log[t] = 1; S.pop = x.id; sound('check'); }
     afterChange(x, before, starsBefore);
   }
   function repair(x) {
@@ -243,7 +268,32 @@
     return h('div', { class: 'head' }, [
       h('img', { src: 'logo.png', alt: 'Better Fly', width: '44', height: '44' }),
       h('div', { class: 'who' }, [h('span', { class: 'hello', text: S.meta.name ? T('أهلاً، ' + S.meta.name, 'Hi, ' + S.meta.name) : T('أهلاً', 'Hi') }), sub]),
-      h('button', { class: 'round glass', 'aria-label': T('الإعدادات', 'Settings'), html: icon(IC.gear), onclick: function () { S.sheet = 'settings'; S.draft = { name: S.meta.name || '', lang: S.meta.lang, hap: hapOn, nudge: nudgeH() }; renderSheet(); } })
+      h('button', { class: 'round glass', 'aria-label': T('الإعدادات', 'Settings'), html: icon(IC.gear), onclick: function () { S.sheet = 'settings'; S.draft = { name: S.meta.name || '', lang: S.meta.lang, hap: hapOn, snd: sndOn, nudge: nudgeH() }; renderSheet(); } })
+    ]);
+  }
+  // Summary tiles shown above the list on a wide screen.
+  function deskStats(list, t) {
+    var done = list.filter(function (x) { return (x.log || {})[t]; }).length, n = list.length, R = 34, C = 2 * Math.PI * R;
+    var ring = '<svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="' + R + '" fill="none" stroke="#FFFFFF1F" stroke-width="8"/>' +
+      '<circle cx="44" cy="44" r="' + R + '" fill="none" stroke="#D7F25A" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - (n ? done / n : 0))).toFixed(1) + '" transform="rotate(-90 44 44)"/></svg>';
+    var st = allStars(), lv = L.level(st);
+    var days = [], best = 0, sum = 0;
+    for (var i = 6; i >= 0; i--) { var k = L.shift(t, -i), c = list.filter(function (x) { return (x.log || {})[k]; }).length; days.push({ k: k, c: c }); sum += c; if (c > best) best = c; }
+    var names = S.meta.lang === 'en' ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+    var next = null;
+    list.forEach(function (x) { var l = L.locks(x, t).filter(function (q) { return !q.open; })[0]; if (l && (!next || l.left < next.l.left)) next = { x: x, l: l }; });
+    return h('div', { class: 'tiles' }, [
+      h('div', { class: 'tile' }, [h('span', { class: 'cap', text: T('النهارده', 'Today') }), h('div', { class: 'ringrow' }, [h('span', { class: 'ring', html: ring }),
+        h('span', { class: 'col' }, [h('span', { class: 'bignum' }, [num(done), h('i', { text: '/' }), num(n)]), h('span', { class: 'hint', text: done === n ? T('خلصت كله', 'All done') : T('فاضل ' + (n - done), (n - done) + ' left') })])])]),
+      h('div', { class: 'tile' }, [h('span', { class: 'cap', text: T('المستوى', 'Level') }), h('span', { class: 'bignum' }, [num(lv.level)]),
+        h('span', { class: 'meter' }, [h('i', { style: 'width:' + Math.round(lv.into / lv.need * 100) + '%' })]), h('span', { class: 'hint', text: starsText(st) + ' · ' + T('فاضل ' + (lv.need - lv.into) + ' للمستوى الجاي', (lv.need - lv.into) + ' to the next level') })]),
+      h('div', { class: 'tile' }, [h('span', { class: 'cap', text: T('آخر 7 أيام', 'Last 7 days') }), h('div', { class: 'bars', 'aria-hidden': 'true' }, days.map(function (d) {
+        return h('span', { class: 'bar' + (d.k === t ? ' now' : '') }, [h('i', { style: 'height:' + (best ? Math.max(8, Math.round(d.c / Math.max(n, best) * 100)) : 8) + '%' + (d.c ? '' : ';opacity:.25') }), h('b', { text: names[L.parse(d.k).getDay()] })]); })),
+        h('span', { class: 'hint', text: T('علامات الأسبوع: ' + sum, 'Checks this week: ' + sum) })]),
+      h('div', { class: 'tile' }, [h('span', { class: 'cap', text: T('القفل الجاي', 'Next lock') })].concat(next ? [
+        h('span', { class: 'bignum' }, [num(next.l.left), h('small', { text: unitFor(next.x, next.l.left) })]),
+        h('span', { class: 'lockline' }, [h('span', { class: 'bar', style: 'background:' + main(next.x.color) }), h('span', { text: next.x.name + ' · ' + lockName(next.x, next.l.at) })]),
+        h('span', { class: 'hint', text: T('بيفتح ' + starsText(next.l.stars), 'Opens ' + starsText(next.l.stars)) })] : [h('span', { class: 'hint', text: T('كل الأقفال اتفتحت', 'Every lock is open') })]))
     ]);
   }
   function dotsFor(x, t) {
@@ -284,7 +334,8 @@
       h('button', { class: 'round flat', 'aria-label': T('نزّل ' + x.name, 'Move ' + x.name + ' down'), html: icon(IC.down, 16), onclick: function () { move(x.id, 1); } })]);
     else end = h('button', { class: 'round check ' + (st.doneToday ? 'on' : 'flat') + (S.pop === x.id ? ' pop' : ''), style: st.doneToday ? 'background:' + main(x.color) : '', 'aria-pressed': st.doneToday ? 'true' : 'false',
       'aria-label': x.name + (st.doneToday ? T(': اتعملت', ': done') : T(': علّم إنها اتعملت', ': mark as done')), html: st.doneToday ? icon(IC.check, 18) : '', onclick: function () { toggle(x); } });
-    return h('div', { class: 'row' + (S.pop === x.id ? ' hit' : ''), style: '--c:' + main(x.color) }, [h('span', { class: 'bar', style: 'background:' + main(x.color) }), txt, end]);
+    return h('div', { class: 'row' + (S.pop === x.id ? ' hit' : ''), style: '--c:' + main(x.color) }, [h('span', { class: 'bar', style: 'background:' + main(x.color) }), txt,
+      h('span', { class: 'mini', 'aria-hidden': 'true' }, [num(st.kind === 'growth' ? L.total(x) : st.streak), h('small', { text: unitFor(x, st.kind === 'growth' ? L.total(x) : st.streak) })]), end]);
   }
   function homeView() {
     var t = today(), list = sorted(), kids = [header()];
@@ -311,6 +362,7 @@
     colB.push(h('div', { class: 'sec' }, [h('h2', { text: T('النهارده', 'Today') }), h('span', { class: 'count', text: T(done + ' من ' + list.length, done + ' of ' + list.length) }),
       list.length > 1 ? h('button', { class: 'link', 'aria-pressed': S.edit ? 'true' : 'false', text: S.edit ? T('تمام', 'Done') : T('رتّب', 'Reorder'), onclick: function () { S.edit = !S.edit; render(); } }) : null]));
     colB.push(h('div', { class: 'rows' }, list.map(function (x) { return rowFor(x, t); })));
+    kids.push(deskStats(list, t));
     kids.push(h('div', { class: 'split' }, [h('div', { class: 'col a' }, colA), h('div', { class: 'col b' }, colB)]));
     return kids;
   }
@@ -680,6 +732,7 @@
       kids.push(input('f-me', T('اسمك', 'Your name'), d.name, T('اللي يتكتب بعد أهلاً', 'Shown after Hi'), function (v) { d.name = v; }));
       kids.push(h('div', { class: 'field' }, [h('span', { class: 'lab', text: T('اللغة', 'Language') }), chips([['ar', 'العربية'], ['en', 'English']], d.lang, function (v) { d.lang = v; renderSheet(); })]));
       kids.push(h('div', { class: 'field' }, [h('span', { class: 'lab', text: T('الاهتزاز', 'Haptics') }), chips([['on', T('شغّال', 'On')], ['off', T('مقفول', 'Off')]], d.hap ? 'on' : 'off', function (v) { d.hap = v === 'on'; renderSheet(); })]));
+      kids.push(h('div', { class: 'field' }, [h('span', { class: 'lab', text: T('الصوت', 'Sound') }), chips([['on', T('شغّال', 'On')], ['off', T('مقفول', 'Off')]], d.snd ? 'on' : 'off', function (v) { d.snd = v === 'on'; renderSheet(); })]));
       if (window.bfDesktop) kids.push(h('div', { class: 'field' }, [h('span', { class: 'lab', text: T('فكّرني باللي فاضل كل', 'Remind me of what is left every') }),
         chips([['0', T('لا', 'Off')], ['1', T('ساعة', '1 h')], ['2', T('ساعتين', '2 h')], ['3', T('3 ساعات', '3 h')]], String(d.nudge), function (v) { d.nudge = +v; renderSheet(); })]));
       if (S.install === 'available' || S.install === 'installed') kids.push(h('button', { type: 'button', class: 'pill ghost flat', text: S.install === 'installed' ? T('افتح تطبيق الكمبيوتر', 'Open the desktop app') : T('ثبّته كتطبيق على الكمبيوتر', 'Install as a desktop app'),
@@ -690,7 +743,7 @@
         kids.push(h('button', { type: 'button', class: 'pill ghost flat', text: T('تسجيل الخروج', 'Sign out'), onclick: function () { window.BF.signOut(); } })); }
     }
     // The page runs in a sandboxed frame where a form's submit event never fires, so the button and the Enter key call this directly.
-    var submit = function () { if (S.sheet === 'add') addItem(); else if (S.sheet === 'edit') editItem(); else if (S.sheet === 'box') saveBox(); else if (S.sheet === 'pay') pay(); else if (S.sheet === 'test') saveTest(); else if (S.sheet === 'source') { S.growth.source = (d.source || '').trim().slice(0, 60); closeSheet(); saveGrowth(); } else if (S.sheet === 'attempt') saveAttempt(); else { S.meta.name = (d.name || '').trim().slice(0, 40); S.meta.lang = d.lang; hapOn = !!d.hap; try { localStorage.setItem('bf-haptics', hapOn ? 'on' : 'off'); if (d.nudge != null) localStorage.setItem('bf-nudge-h', String(d.nudge)); } catch (e) {} saveMeta(); closeSheet(); render(); } };
+    var submit = function () { if (S.sheet === 'add') addItem(); else if (S.sheet === 'edit') editItem(); else if (S.sheet === 'box') saveBox(); else if (S.sheet === 'pay') pay(); else if (S.sheet === 'test') saveTest(); else if (S.sheet === 'source') { S.growth.source = (d.source || '').trim().slice(0, 60); closeSheet(); saveGrowth(); } else if (S.sheet === 'attempt') saveAttempt(); else { S.meta.name = (d.name || '').trim().slice(0, 40); S.meta.lang = d.lang; hapOn = !!d.hap; sndOn = !!d.snd; try { localStorage.setItem('bf-sound', sndOn ? 'on' : 'off'); localStorage.setItem('bf-haptics', hapOn ? 'on' : 'off'); if (d.nudge != null) localStorage.setItem('bf-nudge-h', String(d.nudge)); } catch (e) {} saveMeta(); closeSheet(); render(); } };
     var form = h('div', { class: 'sheet', role: 'dialog', 'aria-label': T('نافذة', 'Dialog') }, kids);
     form.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } else if (e.key === 'Escape') closeSheet(); });
     form.querySelector('[data-submit]').addEventListener('click', submit);

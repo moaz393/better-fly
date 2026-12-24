@@ -18,7 +18,7 @@ const external = (url) => { if (/^https:\/\//.test(url)) shell.openExternal(url)
 function createWin() {
   win = new BrowserWindow({
     width: 1120, height: 760, minWidth: 402, minHeight: 620, show: false, titleBarStyle: 'hiddenInset', backgroundColor: '#050506', title: 'Better Fly',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   win.loadURL(HOME);
   // Closing the window keeps the app running in the menu bar, so reminders keep coming.
@@ -40,7 +40,7 @@ function createIsland() {
   island = new BrowserWindow({
     width: 480, height: 150, show: false, frame: false, transparent: true, resizable: false, movable: false, hasShadow: false,
     alwaysOnTop: true, skipTaskbar: true, focusable: false, fullscreenable: false,
-    webPreferences: { preload: path.join(__dirname, 'island-preload.js'), contextIsolation: true, nodeIntegration: false }
+    webPreferences: { preload: path.join(__dirname, 'island-preload.js'), contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' }
   });
   island.setAlwaysOnTop(true, 'screen-saver');
   island.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -54,7 +54,6 @@ function showNext() {
   island.setBounds({ x: Math.round(d.bounds.x + (d.bounds.width - 480) / 2), y: d.workArea.y, width: 480, height: 150 });
   island.webContents.send('island:show', current);
   island.showInactive();
-  shell.beep();
   timer = setTimeout(() => finish('timeout'), 45000);
 }
 

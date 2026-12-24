@@ -122,6 +122,6 @@ onAuthStateChanged(auth, (user) => {
   shim(user);
   root.textContent = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=7';
+  s.src = 'app.js?v=8';
   document.body.appendChild(s);
 });

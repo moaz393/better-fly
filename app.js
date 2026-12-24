@@ -844,6 +844,35 @@
     });
     bridge.onShow(function () { if (S.ready) render(); });
     document.documentElement.classList.add('desk');
+    // Update offer, progress and restart notice, shown inside the app.
+    if (bridge.onUpdate) bridge.onUpdate(function (u) {
+      var old = document.getElementById('upd'); if (old) old.remove();
+      if (!u || !u.state) return;
+      var close = function () { var n = document.getElementById('upd'); if (n) n.remove(); };
+      var kids = [], bar = null;
+      if (u.state === 'available') {
+        kids = [h('span', { class: 'txt' }, [h('b', { text: T('تحديث جديد', 'Update available') }), h('span', { text: T('النسخة ' + u.version + ' جاهزة', 'Version ' + u.version + ' is ready') })]),
+          h('button', { class: 'pill white', text: T('حدّث دلوقتي', 'Update now'), onclick: function () { bridge.startUpdate(); } }),
+          h('button', { class: 'round flat', 'aria-label': T('بعدين', 'Later'), html: icon(IC.x, 14), onclick: close })];
+      } else if (u.state === 'progress') {
+        kids = [h('span', { class: 'txt' }, [h('b', { text: T('بينزّل التحديث', 'Downloading the update') }), h('span', { class: 'num', text: (u.pct || 0) + '%' })])];
+        bar = h('span', { class: 'prog' }, [h('i', { style: 'width:' + (u.pct || 0) + '%' })]);
+      } else if (u.state === 'restarting') {
+        kids = [h('span', { class: 'txt' }, [h('b', { text: T('بيعيد التشغيل', 'Restarting') }), h('span', { text: T('ثواني ويفتح لوحده', 'It reopens by itself in a moment') })])];
+        bar = h('span', { class: 'prog' }, [h('i', { style: 'width:100%' })]);
+      } else if (u.state === 'latest') {
+        kids = [h('span', { class: 'txt' }, [h('b', { text: T('أنت على آخر نسخة', 'You are on the latest version') }), h('span', { class: 'num', text: String(u.version || '') })]), h('button', { class: 'round flat', 'aria-label': T('إغلاق', 'Close'), html: icon(IC.x, 14), onclick: close })];
+        setTimeout(close, 5000);
+      } else if (u.state === 'move') {
+        kids = [h('span', { class: 'txt' }, [h('b', { text: T('انقل الأبلكيشن لفولدر Applications', 'Move the app to the Applications folder') }), h('span', { text: T('وبعدين جرّب التحديث تاني', 'Then try the update again') })]), h('button', { class: 'round flat', 'aria-label': T('إغلاق', 'Close'), html: icon(IC.x, 14), onclick: close })];
+      } else {
+        kids = [h('span', { class: 'txt' }, [h('b', { text: T('التحديث ما كملش', 'The update did not finish') }), h('span', { text: T('جرّب تاني أو حمّله بإيدك', 'Try again or download it yourself') })]),
+          h('button', { class: 'pill ghost flat', text: T('حمّله', 'Download'), onclick: function () { bridge.downloadUpdate(); close(); } }),
+          h('button', { class: 'round flat', 'aria-label': T('إغلاق', 'Close'), html: icon(IC.x, 14), onclick: close })];
+      }
+      var box = h('div', { id: 'upd', class: 'upd glass', role: 'status', dir: S.meta.lang === 'en' ? 'ltr' : 'rtl' }, [h('div', { class: 'line' }, kids), bar]);
+      document.body.appendChild(box);
+    });
     setInterval(checkReminders, 20000);
   }
 

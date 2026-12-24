@@ -243,7 +243,7 @@
     return h('div', { class: 'head' }, [
       h('img', { src: 'logo.png', alt: 'Better Fly', width: '44', height: '44' }),
       h('div', { class: 'who' }, [h('span', { class: 'hello', text: S.meta.name ? T('أهلاً، ' + S.meta.name, 'Hi, ' + S.meta.name) : T('أهلاً', 'Hi') }), sub]),
-      h('button', { class: 'round glass', 'aria-label': T('الإعدادات', 'Settings'), html: icon(IC.gear), onclick: function () { S.sheet = 'settings'; S.draft = { name: S.meta.name || '', lang: S.meta.lang, hap: hapOn }; renderSheet(); } })
+      h('button', { class: 'round glass', 'aria-label': T('الإعدادات', 'Settings'), html: icon(IC.gear), onclick: function () { S.sheet = 'settings'; S.draft = { name: S.meta.name || '', lang: S.meta.lang, hap: hapOn, nudge: nudgeH() }; renderSheet(); } })
     ]);
   }
   function dotsFor(x, t) {
@@ -680,6 +680,8 @@
       kids.push(input('f-me', T('اسمك', 'Your name'), d.name, T('اللي يتكتب بعد أهلاً', 'Shown after Hi'), function (v) { d.name = v; }));
       kids.push(h('div', { class: 'field' }, [h('span', { class: 'lab', text: T('اللغة', 'Language') }), chips([['ar', 'العربية'], ['en', 'English']], d.lang, function (v) { d.lang = v; renderSheet(); })]));
       kids.push(h('div', { class: 'field' }, [h('span', { class: 'lab', text: T('الاهتزاز', 'Haptics') }), chips([['on', T('شغّال', 'On')], ['off', T('مقفول', 'Off')]], d.hap ? 'on' : 'off', function (v) { d.hap = v === 'on'; renderSheet(); })]));
+      if (window.bfDesktop) kids.push(h('div', { class: 'field' }, [h('span', { class: 'lab', text: T('فكّرني باللي فاضل كل', 'Remind me of what is left every') }),
+        chips([['0', T('لا', 'Off')], ['1', T('ساعة', '1 h')], ['2', T('ساعتين', '2 h')], ['3', T('3 ساعات', '3 h')]], String(d.nudge), function (v) { d.nudge = +v; renderSheet(); })]));
       if (S.install === 'available' || S.install === 'installed') kids.push(h('button', { type: 'button', class: 'pill ghost flat', text: S.install === 'installed' ? T('افتح تطبيق الكمبيوتر', 'Open the desktop app') : T('ثبّته كتطبيق على الكمبيوتر', 'Install as a desktop app'),
         onclick: function () { if (desk && desk.install) { try { (S.install === 'installed' && desk.install.open ? desk.install.open() : desk.install.request()); } catch (e) {} } } }));
       kids.push(h('span', { class: 'note', style: 'padding:0 6px;font-size:12px;color:#9AA0AA', text: T('اليوم بيخلص الساعة 2 الصبح. حاجاتك محفوظة على حسابك ومحدش غيرك يشوفها.', 'The day ends at 2 AM. Your items are saved to your account and only you can see them.') }));
@@ -688,7 +690,7 @@
         kids.push(h('button', { type: 'button', class: 'pill ghost flat', text: T('تسجيل الخروج', 'Sign out'), onclick: function () { window.BF.signOut(); } })); }
     }
     // The page runs in a sandboxed frame where a form's submit event never fires, so the button and the Enter key call this directly.
-    var submit = function () { if (S.sheet === 'add') addItem(); else if (S.sheet === 'edit') editItem(); else if (S.sheet === 'box') saveBox(); else if (S.sheet === 'pay') pay(); else if (S.sheet === 'test') saveTest(); else if (S.sheet === 'source') { S.growth.source = (d.source || '').trim().slice(0, 60); closeSheet(); saveGrowth(); } else if (S.sheet === 'attempt') saveAttempt(); else { S.meta.name = (d.name || '').trim().slice(0, 40); S.meta.lang = d.lang; hapOn = !!d.hap; try { localStorage.setItem('bf-haptics', hapOn ? 'on' : 'off'); } catch (e) {} saveMeta(); closeSheet(); render(); } };
+    var submit = function () { if (S.sheet === 'add') addItem(); else if (S.sheet === 'edit') editItem(); else if (S.sheet === 'box') saveBox(); else if (S.sheet === 'pay') pay(); else if (S.sheet === 'test') saveTest(); else if (S.sheet === 'source') { S.growth.source = (d.source || '').trim().slice(0, 60); closeSheet(); saveGrowth(); } else if (S.sheet === 'attempt') saveAttempt(); else { S.meta.name = (d.name || '').trim().slice(0, 40); S.meta.lang = d.lang; hapOn = !!d.hap; try { localStorage.setItem('bf-haptics', hapOn ? 'on' : 'off'); if (d.nudge != null) localStorage.setItem('bf-nudge-h', String(d.nudge)); } catch (e) {} saveMeta(); closeSheet(); render(); } };
     var form = h('div', { class: 'sheet', role: 'dialog', 'aria-label': T('نافذة', 'Dialog') }, kids);
     form.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } else if (e.key === 'Escape') closeSheet(); });
     form.querySelector('[data-submit]').addEventListener('click', submit);
@@ -749,6 +751,7 @@
   function remAll() { try { var o = JSON.parse(localStorage.getItem('bf-rem') || '{}'); return o.day === today() ? o : { day: today(), seen: {} }; } catch (e) { return { day: today(), seen: {} }; } }
   function remSet(k, v) { var o = remAll(); o.seen[k] = v; try { localStorage.setItem('bf-rem', JSON.stringify(o)); } catch (e) {} }
   function dayMin(v) { return v < 120 ? v + 1440 : v; }
+  function nudgeH() { var v = 2; try { var r = localStorage.getItem('bf-nudge-h'); if (r !== null && r !== '') v = +r; } catch (e) {} return v >= 0 && v <= 3 ? v : 2; }
   function checkReminders() {
     if (!bridge || !S.ready) return;
     var t = today(), seen = remAll().seen, d = new Date(), m = dayMin(d.getHours() * 60 + d.getMinutes()), now = Date.now();
@@ -764,6 +767,20 @@
       if (x.time) { var p = x.time.split(':'); if (m >= dayMin(+p[0] * 60 + +p[1])) show(x, x.id, T('ميعاد ' + x.name, 'Time for ' + x.name), x.cue || T('لسه ما اتعلّمتش النهارده', 'Not marked yet today')); }
       if (kind === 'strict' && m >= 23 * 60) show(x, x.id + ':eod', T('ما تنساش ' + x.name, 'Do not forget ' + x.name), T('اليوم بيخلص الساعة 2 الصبح', 'The day ends at 2 AM'));
     });
+    // every few hours: what is still left today
+    var hrs = nudgeH(), left = sorted().filter(function (x) {
+      if ((x.log || {})[t]) return false;
+      return !((x.strict || 'strict') === 'flex' && L.weekCount(x.log || {}, L.weekStart(t)) >= (x.target || 3));
+    });
+    if (hrs > 0 && left.length && m >= 10 * 60) {
+      var last = 0; try { last = +localStorage.getItem('bf-nudge-at') || 0; } catch (e) {}
+      if (now - last >= hrs * 3600000) {
+        try { localStorage.setItem('bf-nudge-at', String(now)); } catch (e) {}
+        bridge.island({ id: 'summary', key: 'summary:' + now, kind: 'summary', color: main(left[0].color),
+          title: left.length === 1 ? T('فاضلك حاجة واحدة النهارده', 'One thing left today') : T('فاضلك ' + left.length + ' حاجات النهارده', left.length + ' things left today'),
+          sub: left.map(function (x) { return x.name; }).join(S.meta.lang === 'en' ? ', ' : '، '), open: T('افتح', 'Open'), done: '', later: '', close: T('إغلاق', 'Close'), dir: S.meta.lang === 'en' ? 'ltr' : 'rtl' });
+      }
+    }
   }
   if (bridge) {
     bridge.onAction(function (a) {
@@ -773,6 +790,7 @@
       else if (a.action === 'later' && typeof a.key === 'string') remSet(a.key, Date.now() + 15 * 60000);
     });
     bridge.onShow(function () { if (S.ready) render(); });
+    document.documentElement.classList.add('desk');
     setInterval(checkReminders, 20000);
   }
 

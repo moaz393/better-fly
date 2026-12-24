@@ -17,6 +17,7 @@ const config = {
   appId: '1:302620062269:web:e9315b84c4a51f917cf054'
 };
 
+if (window.bfDesktop) document.documentElement.classList.add('desk');
 const fb = initializeApp(config);
 const auth = getAuth(fb);
 let store;
@@ -121,6 +122,6 @@ onAuthStateChanged(auth, (user) => {
   shim(user);
   root.textContent = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=6';
+  s.src = 'app.js?v=7';
   document.body.appendChild(s);
 });

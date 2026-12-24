@@ -13,28 +13,24 @@ const external = (url) => { if (/^https:\/\//.test(url)) shell.openExternal(url)
 
 function createWin() {
   win = new BrowserWindow({
-    width: 402, height: 760, show: false, frame: false, resizable: false, fullscreenable: false, skipTaskbar: true,
-    backgroundColor: '#050506',
+    width: 1120, height: 760, minWidth: 402, minHeight: 620, show: false, titleBarStyle: 'hiddenInset', backgroundColor: '#050506', title: 'Better Fly',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   });
   win.loadURL(HOME);
-  win.on('blur', () => win.hide());
+  // Closing the window keeps the app running in the menu bar, so reminders keep coming.
   win.on('close', (e) => { if (!app.isQuitting) { e.preventDefault(); win.hide(); } });
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(HOME)) { e.preventDefault(); external(url); } });
   win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => { if (isMain) setTimeout(() => { if (win) win.loadURL(HOME); }, 15000); });
 }
 
-function toggleWin() {
-  if (win.isVisible()) { win.hide(); return; }
-  const b = tray.getBounds(), d = screen.getDisplayNearestPoint({ x: b.x, y: b.y }), a = d.workArea;
-  const h = Math.min(760, a.height - 16);
-  let x = Math.round(b.x + b.width / 2 - 201);
-  x = Math.max(a.x + 8, Math.min(x, a.x + a.width - 402 - 8));
-  win.setBounds({ x, y: a.y + 6, width: 402, height: h });
+function showWin() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
   win.show(); win.focus();
   win.webContents.send('bf:show');
 }
+function toggleWin() { if (win.isVisible() && win.isFocused()) win.hide(); else showWin(); }
 
 function createIsland() {
   island = new BrowserWindow({
@@ -63,6 +59,7 @@ function finish(action) {
   clearTimeout(timer);
   const item = current; current = null;
   if (win && (action === 'done' || action === 'later')) win.webContents.send('bf:action', { id: item.id, key: item.key, action });
+  if (action === 'open') showWin();
   island.webContents.send('island:hide');
   setTimeout(() => { if (!current) island.hide(); showNext(); }, 420);
 }
@@ -70,24 +67,23 @@ function finish(action) {
 ipcMain.on('bf:island', (e, d) => {
   if (!win || e.sender !== win.webContents || !d) return;
   const item = { id: text(d.id, 80), key: text(d.key, 90), color: /^#[0-9A-Fa-f]{6}$/.test(d.color) ? d.color : '#8B7CFF',
-    title: text(d.title, 80), sub: text(d.sub, 80), done: text(d.done, 20), later: text(d.later, 24), close: text(d.close, 20), dir: d.dir === 'ltr' ? 'ltr' : 'rtl' };
+    kind: d.kind === 'summary' ? 'summary' : 'item', open: text(d.open, 20), title: text(d.title, 80), sub: text(d.sub, 120), done: text(d.done, 20), later: text(d.later, 24), close: text(d.close, 20), dir: d.dir === 'ltr' ? 'ltr' : 'rtl' };
   if (!item.id || !item.title) return;
   if ((current && current.key === item.key) || queue.some((q) => q.key === item.key)) return;
   queue.push(item); showNext();
 });
 ipcMain.on('island:action', (e, action) => {
   if (!island || e.sender !== island.webContents) return;
-  if (action === 'done' || action === 'later' || action === 'close') finish(action);
+  if (action === 'done' || action === 'later' || action === 'close' || action === 'open') finish(action);
 });
 
 app.whenReady().then(() => {
-  if (app.dock) app.dock.hide();
   const icon = nativeImage.createFromPath(path.join(__dirname, 'trayTemplate.png'));
   icon.setTemplateImage(true);
   tray = new Tray(icon);
   tray.setToolTip('Better Fly');
   const menu = () => Menu.buildFromTemplate([
-    { label: 'Open Better Fly', click: () => { if (!win.isVisible()) toggleWin(); } },
+    { label: 'Open Better Fly', click: showWin },
     { label: 'Open when the Mac starts', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked }) },
     { label: 'Reload', click: () => win.loadURL(HOME) },
     { type: 'separator' },
@@ -96,7 +92,9 @@ app.whenReady().then(() => {
   tray.on('click', toggleWin);
   tray.on('right-click', () => tray.popUpContextMenu(menu()));
   createWin(); createIsland();
-  win.webContents.once('did-finish-load', () => { if (!win.isVisible()) toggleWin(); });
+  win.webContents.once('did-finish-load', showWin);
 });
-app.on('second-instance', () => { if (win && !win.isVisible()) toggleWin(); });
+app.on('second-instance', showWin);
+app.on('activate', showWin);
+app.on('before-quit', () => { app.isQuitting = true; });
 app.on('window-all-closed', (e) => e.preventDefault());

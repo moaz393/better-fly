@@ -24,6 +24,8 @@ body { display: flex; justify-content: center; align-items: flex-start; font-fam
 button { font: inherit; color: inherit; border: 0; cursor: pointer; flex: none; }
 .later { height: 36px; padding: 0 12px; border-radius: 999px; font-size: 12px; background: #ffffff1f; }
 .later:hover { background: #ffffff33; }
+.open { height: 40px; padding: 0 18px; border-radius: 999px; font-size: 13px; font-weight: 400; background: #fff; color: #000; }
+[hidden] { display: none !important; }
 .ok { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
 .ok:hover { transform: scale(1.06); } .ok:active { transform: scale(.92); }
 .x { width: 28px; height: 28px; border-radius: 50%; background: none; color: #9AA0AA; font-size: 14px; }
@@ -36,6 +38,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; flex: none; 
   <span class="dot"></span>
   <span class="txt"><b id="title"></b><span id="sub"></span></span>
   <button class="later" id="later" type="button"></button>
+  <button class="open" id="open" type="button"></button>
   <button class="ok" id="ok" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
   <button class="x" id="x" type="button">✕</button>
 </div>

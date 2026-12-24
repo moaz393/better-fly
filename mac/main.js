@@ -1,7 +1,11 @@
 // Better Fly for Mac: a menu bar icon that opens today's list, and a capsule under the
 // top of the screen that reminds you when an item is due. The list itself is the web app.
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, shell, dialog, net } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const crypto = require('crypto');
+const { execFile, spawn } = require('child_process');
 
 const HOME = 'https://moaz393.github.io/better-fly/';
 let tray = null, win = null, island = null, queue = [], current = null, timer = null;
@@ -64,6 +68,71 @@ function finish(action) {
   setTimeout(() => { if (!current) island.hide(); showNext(); }, 420);
 }
 
+// ---------- updates ----------
+// The app is not signed by Apple, so the system updater cannot be used. Instead: read the
+// version published with the latest build, download it, check it, and swap the app in place.
+const RELEASE = 'https://github.com/moaz393/better-fly/releases/download/mac-latest/';
+let updating = false;
+const newer = (a, b) => {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+};
+const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, (err) => (err ? no(err) : ok())));
+
+async function checkUpdate(manual) {
+  if (updating) return;
+  try {
+    const res = await net.fetch(RELEASE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('no version file');
+    const info = await res.json();
+    if (!/^\d+\.\d+\.\d+$/.test(info.version || '') || !/^[0-9a-f]{64}$/.test(info.sha256 || '')) throw new Error('bad version file');
+    if (!newer(info.version, app.getVersion())) {
+      if (manual) dialog.showMessageBox({ type: 'info', message: 'Better Fly', detail: 'أنت على آخر نسخة (' + app.getVersion() + ').\nYou are on the latest version.' });
+      return;
+    }
+    const pick = await dialog.showMessageBox({ type: 'info', message: 'تحديث جديد لـ Better Fly · Update available',
+      detail: 'النسخة ' + info.version + ' جاهزة (عندك ' + app.getVersion() + ').\nVersion ' + info.version + ' is ready.',
+      buttons: ['حدّث دلوقتي · Update now', 'بعدين · Later'], defaultId: 0, cancelId: 1 });
+    if (pick.response === 0) await installUpdate(info);
+  } catch (err) {
+    if (manual) dialog.showMessageBox({ type: 'warning', message: 'Better Fly', detail: 'مقدرتش أشيّك على التحديثات دلوقتي.\nCould not check for updates right now.' });
+  }
+}
+
+async function installUpdate(info) {
+  updating = true;
+  const fail = (why) => {
+    updating = false; if (tray) tray.setTitle('');
+    dialog.showMessageBox({ type: 'warning', message: 'Better Fly', detail: 'التحديث ما كملش (' + why + '). هفتحلك لينك التحميل.\nThe update did not finish. Opening the download link.' })
+      .then(() => external(RELEASE + 'Better-Fly-mac.zip'));
+  };
+  try {
+    const cur = path.resolve(process.execPath, '..', '..', '..');
+    if (!cur.endsWith('.app') || cur.includes('/AppTranslocation/')) return fail('move the app to Applications first');
+    try { fs.accessSync(path.dirname(cur), fs.constants.W_OK); } catch (e) { return fail('no permission to replace the app'); }
+    if (tray) tray.setTitle(' ↓');
+    const res = await net.fetch(RELEASE + 'Better-Fly-mac.zip?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return fail('download failed');
+    const data = Buffer.from(await res.arrayBuffer());
+    if (crypto.createHash('sha256').update(data).digest('hex') !== info.sha256) return fail('the file did not match');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'betterfly-update-'));
+    const zip = path.join(dir, 'app.zip'), fresh = path.join(dir, 'Better Fly.app');
+    fs.writeFileSync(zip, data);
+    await run('/usr/bin/ditto', ['-x', '-k', zip, dir]);
+    if (!fs.existsSync(path.join(fresh, 'Contents', 'MacOS'))) return fail('the download was not an app');
+    const script = path.join(dir, 'swap.sh');
+    fs.writeFileSync(script, [
+      '#!/bin/sh',
+      'while kill -0 "$1" 2>/dev/null; do sleep 0.3; done',
+      'rm -rf "$2.old"',
+      'if mv "$2" "$2.old" && mv "$3" "$2"; then rm -rf "$2.old"; else [ -d "$2.old" ] && [ ! -d "$2" ] && mv "$2.old" "$2"; fi',
+      'open "$2"', ''].join('\n'), { mode: 0o755 });
+    spawn('/bin/sh', [script, String(process.pid), cur, fresh], { detached: true, stdio: 'ignore' }).unref();
+    app.isQuitting = true; app.quit();
+  } catch (err) { fail('error'); }
+}
+
 ipcMain.on('bf:island', (e, d) => {
   if (!win || e.sender !== win.webContents || !d) return;
   const item = { id: text(d.id, 80), key: text(d.key, 90), color: /^#[0-9A-Fa-f]{6}$/.test(d.color) ? d.color : '#8B7CFF',
@@ -86,6 +155,7 @@ app.whenReady().then(() => {
     { label: 'Open Better Fly', click: showWin },
     { label: 'Open when the Mac starts', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked }) },
     { label: 'Reload', click: () => win.loadURL(HOME) },
+    { label: 'Check for updates (' + app.getVersion() + ')', click: () => checkUpdate(true) },
     { type: 'separator' },
     { label: 'Quit Better Fly', click: () => { app.isQuitting = true; app.quit(); } }
   ]);
@@ -93,6 +163,8 @@ app.whenReady().then(() => {
   tray.on('right-click', () => tray.popUpContextMenu(menu()));
   createWin(); createIsland();
   win.webContents.once('did-finish-load', showWin);
+  setTimeout(() => checkUpdate(false), 8000);
+  setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
 });
 app.on('second-instance', showWin);
 app.on('activate', showWin);

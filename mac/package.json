@@ -1,7 +1,7 @@
 {
   "name": "better-fly-mac",
   "productName": "Better Fly",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Better Fly menu bar app for Mac: today's list and reminder capsule.",
   "main": "main.js",
   "private": true,

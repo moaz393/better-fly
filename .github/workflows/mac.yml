@@ -33,6 +33,8 @@ jobs:
           codesign --force --deep --sign - "dist/Better Fly-darwin-arm64/Better Fly.app"
           codesign --verify --deep "dist/Better Fly-darwin-arm64/Better Fly.app"
           ditto -c -k --keepParent "dist/Better Fly-darwin-arm64/Better Fly.app" Better-Fly-mac.zip
+          printf '{"version":"%s","sha256":"%s"}\n' "$(node -p "require('./package.json').version")" "$(shasum -a 256 Better-Fly-mac.zip | cut -d' ' -f1)" > version.json
+          cat version.json
       - name: Publish
         working-directory: mac
         env:
@@ -40,3 +42,4 @@ jobs:
         run: |
           gh release view mac-latest >/dev/null 2>&1 || gh release create mac-latest --title "Better Fly for Mac" --notes "Menu bar app for Apple Silicon Macs. Unzip, move to Applications, open."
           gh release upload mac-latest Better-Fly-mac.zip --clobber
+          gh release upload mac-latest version.json --clobber
